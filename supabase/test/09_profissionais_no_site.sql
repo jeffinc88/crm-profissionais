@@ -37,3 +37,18 @@ select crm_site_clique((select id from crm_profissionais where not site_publicad
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 select count(*) as cliques from crm_site_cliques;
 reset role; reset request.jwt.claim.sub;
+
+-- ===== 0010: selo =====
+\echo '--- selo: auto (pela regra de 3 obras), sempre e nunca'
+update crm_profissionais set site_selo = 'sempre' where nome = 'Valdemar Neves';
+update crm_profissionais set site_selo = 'nunca' where nome = 'Eng. Paula Rocha';
+set role anon;
+select nome, selo from crm_site_profissionais();
+reset role;
+\echo '--- vendedor tenta mudar selo (deve falhar)'
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
+update crm_profissionais set site_selo = 'sempre' where nome = 'Zé Pedreiro';
+\echo '--- anônimo não chama a contagem (deve falhar)'
+reset role; reset request.jwt.claim.sub; set role anon;
+select crm_obras_12m((select id from crm_profissionais limit 1));
+reset role;

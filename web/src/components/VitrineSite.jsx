@@ -11,8 +11,9 @@ export const CIDADES_SITE = [
   'Pedregulho', 'Restinga', 'Ribeirão Corrente', 'Rifaina', 'Sales Oliveira', 'São José da Bela Vista',
   'São Sebastião do Paraíso', 'São Tomás de Aquino',
 ]
+export const OBRAS_SELO = 3 // mesma regra da migração 0010
 const URL_PAGINA = 'https://carvalholajes.com.br/profissionais/'
-const CAMPOS = 'id, nome, apelido, telefone, cidade, site_publicado, site_autorizado_em, site_whatsapp, site_cidades, site_frase, site_foto_url'
+const CAMPOS = 'id, nome, apelido, telefone, cidade, site_publicado, site_autorizado_em, site_whatsapp, site_cidades, site_frase, site_foto_url, site_selo'
 
 function iniciais(nome = '') {
   const p = nome.trim().split(/\s+/).filter((x) => !/^(eng|arq)\.?$/i.test(x))
@@ -34,15 +35,17 @@ export default function VitrineSite({ profissionalId }) {
   const { interno } = useSessao()
   const [editando, setEditando] = useState(false)
   const { data, recarregar } = useCarregar(async () => {
-    const [p, cliques] = await Promise.all([
+    const [p, cliques, obras12m] = await Promise.all([
       q(supabase.from('crm_profissionais').select(CAMPOS).eq('id', profissionalId).single()),
       q(supabase.from('crm_site_cliques').select('clicado_em').eq('profissional_id', profissionalId)
         .gte('clicado_em', new Date(Date.now() - 90 * 864e5).toISOString())),
+      q(supabase.rpc('crm_obras_12m', { p_profissional: profissionalId })),
     ])
-    return { p, cliques }
+    return { p, cliques, obras12m }
   }, [profissionalId])
   if (!data) return null
-  const { p, cliques } = data
+  const { p, cliques, obras12m } = data
+  const temSelo = p.site_selo === 'sempre' || (p.site_selo !== 'nunca' && obras12m >= OBRAS_SELO)
   const mes = cliques.filter((c) => new Date(c.clicado_em) >= new Date(new Date().getFullYear(), new Date().getMonth(), 1)).length
   const nomeSite = p.apelido || p.nome
   const cidades = p.site_cidades?.length ? p.site_cidades : (p.cidade ? [p.cidade] : [])
@@ -55,6 +58,9 @@ export default function VitrineSite({ profissionalId }) {
           {p.site_publicado
             ? <span className="badge ok">Publicado</span>
             : <span className="badge">{p.site_autorizado_em ? 'Autorizado, não publicado' : 'Não aparece'}</span>}
+          {p.site_publicado && (temSelo
+            ? <span className="badge warn">★ Selo Recomendado{p.site_selo === 'sempre' ? ' (manual)' : ''}</span>
+            : <span className="badge">{p.site_selo === 'nunca' ? 'Selo bloqueado' : `Sem selo · ${obras12m}/${OBRAS_SELO} obras em 12 meses`}</span>)}
         </div>
         {interno && <button className="btn sm" onClick={() => setEditando(true)}>{p.site_publicado ? 'Editar vitrine' : 'Configurar'}</button>}
       </div>
@@ -75,7 +81,7 @@ export default function VitrineSite({ profissionalId }) {
           Este profissional não aparece em {URL_PAGINA.replace('https://', '')}. Para aparecer, ele precisa autorizar.
         </p>
       )}
-      {editando && <VitrineModal p={p} onClose={() => setEditando(false)} onDone={recarregar} />}
+      {editando && <VitrineModal p={p} obras12m={obras12m} onClose={() => setEditando(false)} onDone={recarregar} />}
     </div>
   )
 }
@@ -90,7 +96,7 @@ async function reduzirFoto(arquivo) {
   return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85))
 }
 
-function VitrineModal({ p, onClose, onDone }) {
+function VitrineModal({ p, obras12m, onClose, onDone }) {
   const [f, setF] = useState({
     site_publicado: p.site_publicado,
     site_autorizado_em: p.site_autorizado_em || '',
@@ -98,6 +104,7 @@ function VitrineModal({ p, onClose, onDone }) {
     site_cidades: p.site_cidades?.length ? p.site_cidades : (CIDADES_SITE.includes(p.cidade) ? [p.cidade] : []),
     site_frase: p.site_frase || '',
     site_foto_url: p.site_foto_url || '',
+    site_selo: p.site_selo || 'auto',
   })
   const [enviandoFoto, setEnviandoFoto] = useState(false)
   const { ocupado, erro, enviar, setErro } = useEnvio()
@@ -136,6 +143,7 @@ function VitrineModal({ p, onClose, onDone }) {
         site_cidades: f.site_cidades.length ? f.site_cidades : null,
         site_frase: f.site_frase.trim() || null,
         site_foto_url: f.site_foto_url || null,
+        site_selo: f.site_selo,
       }).eq('id', p.id))
       onDone?.(); onClose()
     })
@@ -176,6 +184,13 @@ function VitrineModal({ p, onClose, onDone }) {
             ))}
           </div>
         </div>
+        <label>Selo "Recomendado pela fábrica"
+          <select value={f.site_selo} onChange={(e) => setF({ ...f, site_selo: e.target.value })}>
+            <option value="auto">Automático: {OBRAS_SELO}+ obras em 12 meses (hoje: {obras12m}, {obras12m >= OBRAS_SELO ? 'com selo' : 'sem selo'})</option>
+            <option value="sempre">Sempre: dar o selo</option>
+            <option value="nunca">Nunca: não dar o selo</option>
+          </select>
+        </label>
         <label className="check"><input type="checkbox" checked={f.site_publicado} onChange={(e) => setF({ ...f, site_publicado: e.target.checked })} /> Publicar no site agora</label>
         <div className="muted small">O site mostra só o nome (ou apelido), profissão, cidades, frase, foto e WhatsApp. Nada de gratificação, Pix ou observações.</div>
         <div className="foot">
