@@ -7,6 +7,7 @@ import { useSessao } from '../App'
 import { brl, dataBR, diaMes, formataTelefone, PAPEL, CANAIS } from '../util'
 import { CorStatusObra, CorStatusComissao } from './Obras'
 import Historico from '../components/Historico'
+import VitrineSite from '../components/VitrineSite'
 import { linkWhats } from '../util'
 
 export default function ProfissionalDetalhe() {
@@ -68,6 +69,8 @@ export default function ProfissionalDetalhe() {
         </div>
         {p.observacoes && <p style={{ marginBottom: 0 }}>{p.observacoes}</p>}
       </div>
+
+      <VitrineSite profissionalId={p.id} />
 
       <div className="tabs">
         <button className={aba === 'obras' ? 'on' : ''} onClick={() => setAba('obras')}>Obras ({obras.length})</button>
