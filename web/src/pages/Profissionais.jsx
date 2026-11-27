@@ -4,6 +4,7 @@ import { supabase, q } from '../supabase'
 import { useCarregar, Carregando, BotaoWhats } from '../components/ui'
 import { ProfissionalModal, useOperadores, SelectResponsavel } from '../components/forms'
 import { useSessao } from '../App'
+import PainelSite from '../components/PainelSite'
 import { brl, dataBR, formataTelefone } from '../util'
 
 export default function Profissionais() {
@@ -51,13 +52,15 @@ export default function Profissionais() {
         <button className="btn primary" onClick={() => setNovo(true)}>+ Novo profissional</button>
       </div>
 
-      {gerencial && (
+      {interno && (
         <div className="tabs">
           <button className={aba === 'lista' ? 'on' : ''} onClick={() => setAba('lista')}>Todos</button>
-          <button className={aba === 'paradas' ? 'on' : ''} onClick={() => setAba('paradas')}>Carteiras paradas</button>
+          {gerencial && <button className={aba === 'paradas' ? 'on' : ''} onClick={() => setAba('paradas')}>Carteiras paradas</button>}
+          <button className={aba === 'site' ? 'on' : ''} onClick={() => setAba('site')}>Site</button>
         </div>
       )}
-      {aba === 'paradas' && <CarteirasParadas operadores={operadores} onMudou={recarregar} />}
+      {aba === 'paradas' && gerencial && <CarteirasParadas operadores={operadores} onMudou={recarregar} />}
+      {aba === 'site' && interno && <PainelSite />}
 
       {aba === 'lista' && data && (
         <div className="kpis">

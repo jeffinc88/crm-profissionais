@@ -15,6 +15,12 @@ export const OBRAS_SELO = 3 // mesma regra da migração 0010
 const URL_PAGINA = 'https://carvalholajes.com.br/profissionais/'
 const CAMPOS = 'id, nome, apelido, telefone, cidade, site_publicado, site_autorizado_em, site_whatsapp, site_cidades, site_frase, site_foto_url, site_selo'
 
+// Mensagem padrão para pedir autorização (não fala de gratificação — ADR 0005)
+export function mensagemAutorizacao(nome = '') {
+  const primeiro = nome.split(' ').find((x) => !/^(eng|arq)\.?$/i.test(x)) || ''
+  return `Fala ${primeiro}! Aqui é da Carvalho Pré-Moldados. Estamos montando no nosso site uma página para quem procura profissional de obra na região, e queremos colocar você lá: nome, profissão, cidades onde atende e o seu WhatsApp, para os clientes falarem direto com você. Não custa nada. Posso colocar? Se quiser, manda também uma foto sua e uma frase curta sobre o seu trabalho (tipo: "Construção e reforma há 15 anos").`
+}
+
 function iniciais(nome = '') {
   const p = nome.trim().split(/\s+/).filter((x) => !/^(eng|arq)\.?$/i.test(x))
   return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase()
@@ -109,8 +115,7 @@ function VitrineModal({ p, obras12m, onClose, onDone }) {
   const [enviandoFoto, setEnviandoFoto] = useState(false)
   const { ocupado, erro, enviar, setErro } = useEnvio()
   const nomeSite = p.apelido || p.nome
-  const primeiro = nomeSite.split(' ')[0]
-  const msgAutorizacao = `Fala ${primeiro}! Aqui é da Carvalho Pré-Moldados. Estamos montando no nosso site uma página para quem procura profissional de obra na região, e queremos colocar você lá: nome, profissão, cidades onde atende e o seu WhatsApp, para os clientes falarem direto com você. Não custa nada. Posso colocar? Se quiser, manda também uma foto sua e uma frase curta sobre o seu trabalho.`
+  const msgAutorizacao = mensagemAutorizacao(nomeSite)
 
   const alternaCidade = (c) => setF({ ...f, site_cidades: f.site_cidades.includes(c) ? f.site_cidades.filter((x) => x !== c) : [...f.site_cidades, c] })
 
